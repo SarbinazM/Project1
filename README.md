@@ -6,7 +6,7 @@
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![JVM](https://img.shields.io/badge/Runtime-JVM-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Architecture](https://img.shields.io/badge/Design-Clean%20OOP-0EA5E9?style=for-the-badge)](#architecture)
+[![Design](https://img.shields.io/badge/Design-Clean%20OOP-0EA5E9?style=for-the-badge)](#key-capabilities)
 [![Status](https://img.shields.io/badge/Status-Active-10B981?style=for-the-badge)](#)
 
 <br/>
@@ -28,12 +28,68 @@
 
 ---
 
-## 🏗️ System Architecture
+## 💻 Kotlin Code
 
-```mermaid
-flowchart LR
-    A[User / Main] --> B[Library Engine]
-    B --> C{LibraryResult}
-    C -->|Success| D[Book / BorrowRecord]
-    C -->|Error| E[Clear Error Message]
-    B --> F[(In-Memory Catalog)]
+```kotlin
+import java.time.LocalDate
+
+enum class Genre {
+    BADIIY,
+    ILMIY,
+    DASTURLASH,
+    TARIX
+}
+
+data class Book(
+    val isbn: String,
+    val title: String,
+    val author: String,
+    val genre: Genre,
+    val totalCopies: Int,
+    val borrowedCopies: Int = 0
+) {
+    val availableCopies: Int
+        get() = totalCopies - borrowedCopies
+}
+
+data class BorrowRecord(
+    val readerName: String,
+    val bookIsbn: String,
+    val borrowedDate: LocalDate = LocalDate.now(),
+    val dueDate: LocalDate = LocalDate.now().plusDays(14)
+)
+
+sealed interface LibraryResult<out T> {
+    data class Success<T>(val data: T) : LibraryResult<T>
+    data class Error(val message: String) : LibraryResult<Nothing>
+}
+
+class Library {
+    private val books = linkedMapOf<String, Book>()
+    private val activeLoans = mutableListOf<BorrowRecord>()
+
+    fun addBook(book: Book): LibraryResult<Book> {
+        if (book.totalCopies <= 0) {
+            return LibraryResult.Error("Kitob nusxalari soni 0 dan katta bo‘lishi kerak.")
+        }
+        val existing = books[book.isbn]
+        val saved = if (existing != null) {
+            existing.copy(totalCopies = existing.totalCopies + book.totalCopies)
+        } else {
+            book
+        }
+        books[book.isbn] = saved
+        return LibraryResult.Success(saved)
+    }
+
+    fun borrowBook(isbn: String, readerName: String): LibraryResult<BorrowRecord> {
+        val cleanReader = readerName.trim()
+        if (cleanReader.isEmpty()) {
+            return LibraryResult.Error("Kitobxon ismi bo‘sh bo‘lishi mumkin emas.")
+        }
+
+        val book = books[isbn]
+            ?: return LibraryResult.Error("ISBN '$isbn' bo‘yicha kitob topilmadi.")
+
+        if (book.availableCopies <= 0) {
+            return LibraryResult.Error("'${book.title}' kitobidan
