@@ -1,0 +1,144 @@
+import java.time.LocalDate
+
+enum class Genre {
+    BADIIY,
+    ILMIY,
+    DASTURLASH,
+    TARIX
+}
+
+data class Book(
+    val isbn: String,
+    val title: String,
+    val author: String,
+    val genre: Genre,
+    val totalCopies: Int,
+    val borrowedCopies: Int = 0
+) {
+    val availableCopies: Int
+        get() = totalCopies - borrowedCopies
+}
+
+data class BorrowRecord(
+    val readerName: String,
+    val bookIsbn: String,
+    val borrowedDate: LocalDate = LocalDate.now(),
+    val dueDate: LocalDate = LocalDate.now().plusDays(14)
+)
+
+sealed interface LibraryResult<out T> {
+    data class Success<T>(val data: T) : LibraryResult<T>
+    data class Error(val message: String) : LibraryResult<Nothing>
+}
+
+class Library {
+    private val books = linkedMapOf<String, Book>()
+    private val activeLoans = mutableListOf<BorrowRecord>()
+
+    fun addBook(book: Book): LibraryResult<Book> {
+        if (book.totalCopies <= 0) {
+            return LibraryResult.Error("Kitob nusxalari soni 0 dan katta bo‘lishi kerak.")
+        }
+        val existing = books[book.isbn]
+        val saved = if (existing != null) {
+            existing.copy(totalCopies = existing.totalCopies + book.totalCopies)
+        } else {
+            book
+        }
+        books[book.isbn] = saved
+        return LibraryResult.Success(saved)
+    }
+
+    fun borrowBook(isbn: String, readerName: String): LibraryResult<BorrowRecord> {
+        val cleanReader = readerName.trim()
+        if (cleanReader.isEmpty()) {
+            return LibraryResult.Error("Kitobxon ismi bo‘sh bo‘lishi mumkin emas.")
+        }
+
+        val book = books[isbn]
+            ?: return LibraryResult.Error("ISBN '$isbn' bo‘yicha kitob topilmadi.")
+
+        if (book.availableCopies <= 0) {
+            return LibraryResult.Error("'${book.title}' kitobidan hozir bo‘sh nusxa qolmagan.")
+        }
+
+        val alreadyBorrowed = activeLoans.any {
+            it.bookIsbn == isbn && it.readerName.equals(cleanReader, ignoreCase = true)
+        }
+        if (alreadyBorrowed) {
+            return LibraryResult.Error("$cleanReader bu kitobni allaqachon olgan.")
+        }
+
+        books[isbn] = book.copy(borrowedCopies = book.borrowedCopies + 1)
+        val record = BorrowRecord(readerName = cleanReader, bookIsbn = isbn)
+        activeLoans.add(record)
+        return LibraryResult.Success(record)
+    }
+
+    fun returnBook(isbn: String, readerName: String): LibraryResult<Book> {
+        val loan = activeLoans.find {
+            it.bookIsbn == isbn && it.readerName.equals(readerName.trim(), ignoreCase = true)
+        } ?: return LibraryResult.Error("$readerName nomida bunday olingan kitob topilmadi.")
+
+        val book = books[isbn]
+            ?: return LibraryResult.Error("Kitob bazadan topilmadi.")
+
+        activeLoans.remove(loan)
+        val updated = book.copy(borrowedCopies = (book.borrowedCopies - 1).coerceAtLeast(0))
+        books[isbn] = updated
+        return LibraryResult.Success(updated)
+    }
+
+    fun search(query: String): List<Book> {
+        val q = query.trim().lowercase()
+        return books.values.filter {
+            it.title.lowercase().contains(q) || it.author.lowercase().contains(q)
+        }
+    }
+
+    fun catalog(): List<Book> = books.values.toList()
+}
+
+private fun <T> LibraryResult<T>.handle(onSuccess: (T) -> Unit) {
+    when (this) {
+        is LibraryResult.Success -> onSuccess(data)
+        is LibraryResult.Error -> println("❌ Xatolik: $message")
+    }
+}
+
+fun main() {
+    val library = Library()
+
+    // 1. Kutubxonaga kitoblar qo'shamiz
+    library.addBook(Book("978-01", "O‘tkan kunlar", "Abdulla Qodiriy", Genre.BADIIY, totalCopies = 3))
+    library.addBook(Book("978-02", "Kotlin in Action", "Dmitry Jemerov", Genre.DASTURLASH, totalCopies = 2))
+    library.addBook(Book("978-03", "Yulduzli tunlar", "Pirimqul Qodirov", Genre.TARIX, totalCopies = 1))
+
+    // 2. Kitob berish jarayoni
+    library.borrowBook("978-02", "Sarbinaz").handle {
+        println("📖 Berildi: ISBN ${it.bookIsbn} -> ${it.readerName} (Qaytarish sanasi: ${it.dueDate})")
+    }
+
+    library.borrowBook("978-03", "Ali").handle {
+        println("📖 Berildi: ISBN ${it.bookIsbn} -> ${it.readerName} (Qaytarish sanasi: ${it.dueDate})")
+    }
+
+    // 3. Bo'sh nusxasi qolmagan kitobni so'rash (xatolik chiqadi)
+    library.borrowBook("978-03", "Vali").handle {}
+
+    // 4. Kitobni qaytarish
+    library.returnBook("978-03", "Ali").handle {
+        println("✅ Qaytarildi: '${it.title}' (Bo‘sh nusxalar: ${it.availableCopies}/${it.totalCopies})")
+    }
+
+    // 5. Qidiruv va umumiy katalog
+    println("\n🔍 'Abdulla' bo‘yicha qidiruv:")
+    library.search("Abdulla").forEach {
+        println(" - ${it.title} (${it.author})")
+    }
+
+    println("\n📚 Kutubxona katalogi:")
+    library.catalog().forEach {
+        println(" - [${it.isbn}] ${it.title} | ${it.genre} | Mavjud: ${it.availableCopies}/${it.totalCopies}")
+    }
+}
