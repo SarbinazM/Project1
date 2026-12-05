@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7F52FF,50:3B82F6,100:06B6D4&height=220&section=header&text=Library%20Management%20System&fontSize=42&fontColor=ffffff&fontAlignY=38&desc=Kotlin%20Book%20Catalog%20%26%20Loan%20Engine&descAlignY=58&descSize=18" width="100%" alt="Library Banner" />
+<img src="https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1400&q=85" width="100%" height="260" style="object-fit: cover; border-radius: 12px;" alt="Library Management System" />
 
-<br/>
+# 📚 Library Management System
+### *Kotlin Book Catalog, 14-Day Loan Flow & Sealed Result Engine*
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![JVM](https://img.shields.io/badge/Runtime-JVM-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
@@ -17,14 +18,14 @@
 
 ---
 
-## ✨ Library Capabilities
+## ✨ Book & Loan Operations
 
-| Icon | Operation | Book & Loan Logic | Safety Guardrails |
+| Icon | Action | How It Works on Books | Guardrail |
 | :---: | :--- | :--- | :--- |
-| 📥 | **Add & Restock** | Adds new `Book` (`ISBN`, title, author, `Genre`) or increases `totalCopies` | Rejects `totalCopies <= 0` |
-| 📖 | **Borrow Book** | Creates `BorrowRecord` with a **14-day** `dueDate` & increments `borrowedCopies` | Blocks duplicate reader loans & `availableCopies <= 0` |
-| 🔄 | **Return Book** | Removes active `BorrowRecord` & restores `availableCopies` | Prevents negative `borrowedCopies` via `coerceAtLeast(0)` |
-| 🔍 | **Search Catalog** | Finds matching `Book` entries by title or author | Case-insensitive & trimmed query matching |
+| ➕ | **Add Book** | Registers a `Book` (`isbn`, `title`, `author`, `genre`) or adds to `totalCopies` | Blocks `totalCopies <= 0` |
+| 📖 | **Borrow Book** | Issues a copy, creates `BorrowRecord` (`14` days `dueDate`), increases `borrowedCopies` | Blocks `availableCopies <= 0` & duplicate reader loan |
+| ↩️ | **Return Book** | Closes `BorrowRecord` and restores `availableCopies` | Clamps `borrowedCopies` with `coerceAtLeast(0)` |
+| 🔎 | **Find Book** | Searches `In-Memory Catalog` by book `title` or `author` | Case-insensitive & trimmed lookup |
 
 ---
 
@@ -32,8 +33,8 @@
 
 ```mermaid
 flowchart LR
-    A[User / Main] --> B[Library Engine]
-    B --> C{LibraryResult}
-    C -->|Success| D[Book / BorrowRecord]
-    C -->|Error| E[Clear Error Message]
-    B --> F[(In-Memory Catalog)]
+    A["User / Main<br/>(Add / Borrow / Return / Search)"] --> B["Library Engine<br/>(Book & Loan Rules)"]
+    B --> C{"LibraryResult<br/>(Book / Borrow Validation)"}
+    C -->|Success| D["Book / BorrowRecord<br/>(Updated Copies & 14d Due Date)"]
+    C -->|Error| E["Clear Error Message<br/>(No Stock / Duplicate / Not Found)"]
+    B <--> F[("In-Memory Catalog<br/>(Books & Active Loans)")]
